@@ -1,0 +1,197 @@
+<!DOCTYPE html><html><head><title>Snake</title><meta http-equiv="content-type" content="text/html; charset=UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, minimal-ui=1"><meta charset="UTF-8"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="description" content=""><link rel="manifest" href="manifest.json"><link rel="icon" type="image/png" href="icon64.png"><link rel="apple-touch-icon" sizes="180x180" href="icon180.png"><link rel="icon" type="image/png" sizes="32x32" href="icon32.png"><link rel="icon" type="image/png" sizes="16x16" href="icon16.png"><style>html,body {
+  margin: 0;
+  padding: 0;
+  background-color: #000;
+  overflow:hidden;
+  font-family: Verdana;
+}
+.noselect {
+  -webkit-touch-callout: none;
+  -webkit-user-select: none;
+  -khtml-user-select: none;
+  -moz-user-select: none;
+  -ms-user-select: none;
+  user-select: none;
+}
+#canvaswrapper {
+  text-align: center ;
+}
+</style><style>@font-face { font-family: "BitCell" ; src: url("fonts/BitCell.ttf") format("truetype"); }</style><script>window.fonts = ["BitCell"]</script></head><body class="noselect custom-cursor" oncontextmenu="return false;"><div id="canvaswrapper"></div><script type="text/javascript">var resources = {"images":[{"file":"icon.png","version":34,"size":200,"properties":{"frames":1,"fps":5}}],"assets":[],"maps":{},"sounds":[],"music":[]};
+var graphics = "M1";
+
+</script><script type="text/javascript">var orientation = 'any' ;
+var aspect = 'free' ;
+var ms_libs = [] ;
+window.skip_service_worker = true;
+window.exported_project = true;
+window.ms_use_server = false ;
+</script><script src="compiler.js"></script><script src="parser.js"></script><script src="processor.js"></script><script src="program.js"></script><script src="routine.js"></script><script src="runner.js"></script><script src="token.js"></script><script src="tokenizer.js"></script><script src="transpiler.js"></script><script src="microengine.js"></script></body><script type="text/javascript">//
+//
+// The game is started with the code below.
+// Once you have received the "started" signal (see below),
+// you can do the following:
+// 1) Inject functions or objects into the global context of the microStudio engine, example:
+//
+//   window.player.setGlobal("special_callback",function(x) { console.info(x) }) ;
+//   // Your microScript code can now call the "special_callback" function
+//
+// 2) Call microScript global functions from your JavaScript code, example:
+//
+//   window.player.call("call_me_from_javascript",[10,1000]) ;
+//   // arguments to the function call are provided as an array
+//
+// 3) Run a microScript code snippet from your JavaScript code, example:
+//
+//   window.player.exec("player.position_x = 50",function(result) { console.log(result) ; }) ;
+//
+
+window.addEventListener("load",function() {
+  window.player = new Player(function(event) {
+    if (event.name == "started") {
+      // signal that the game is started
+    }
+    else if (event.name == "log") {
+      // console.info(event.data) ;
+    }
+  }) ;
+  document.body.focus() ;
+}) ;
+
+</script><script id="code" type="text/x-microscript">
+
+
+// file: main.ms
+function()
+init = function()
+  mode = "MENU"
+  difficulty = 1
+  size = 10
+  width = 20
+  height = 15
+  setupGame()
+end
+
+setupGame = function()
+  snake.push([-1, 0])
+  snake.push([0, 0])
+  snake.push([1, 0])
+  
+  dirX = 1
+  dirY = 0
+  nextDX = 1
+  nextDY = 0
+  
+  foodX = 5
+  foodY = 2
+  score = 0
+  timer = 0
+  
+  // Скорость хода
+  if difficulty == 1 then speed = 12
+  elsif difficulty == 2 then speed = 8
+  else speed = 4
+  end
+end
+
+update = function()
+  // ЛОГИКА МЕНЮ
+  if mode == "MENU" then
+    if touch.touching then
+      if touch.y > 20 then difficulty = 1
+      elsif touch.y > -20 then difficulty = 2
+      else difficulty = 3
+      end
+      setupGame()
+      mode = "GAME"
+    end
+  
+  // ЛОГИКА ИГРЫ
+  elsif mode == "GAME" then
+    // Управление (Клавиатура + Зоны экрана)
+    if (keyboard.UP or (touch.touching and touch.y > 40)) and dirY == 0 then 
+      nextDX = 0 nextDY = 1 
+    elsif (keyboard.DOWN or (touch.touching and touch.y < -40)) and dirY == 0 then 
+      nextDX = 0 nextDY = -1 
+    elsif (keyboard.LEFT or (touch.touching and touch.x < -40)) and dirX == 0 then 
+      nextDX = -1 nextDY = 0 
+    elsif (keyboard.RIGHT or (touch.touching and touch.x > 40)) and dirX == 0 then 
+      nextDX = 1 nextDY = 0 
+    end
+
+    timer = timer + 1
+    if timer >= speed then
+      timer = 0
+      dirX = nextDX
+      dirY = nextDY
+      
+      local lastIdx = snake.length - 1
+      local headX = snake[lastIdx][0] + dirX
+      local headY = snake[lastIdx][1] + dirY
+      
+      // Проверка стен (учитываем масштаб)
+      if headX > 10 or headX < -10 or headY > 7 or headY < -7 then 
+        mode = "GAMEOVER" 
+      end
+      
+      // Проверка хвоста
+      for i = 0 to snake.length - 1
+        if snake[i][0] == headX and snake[i][1] == headY then mode = "GAMEOVER" end
+      end
+      
+      if mode == "GAME" then
+        snake.push([headX, headY])
+        if headX == foodX and headY == foodY then
+          score = score + 1
+          foodX = floor(random.next()*18 - 9)
+          foodY = floor(random.next()*12 - 6)
+        else
+          // Безопасное удаление хвоста для старых версий
+          local newSnake = []
+          for i = 1 to snake.length - 1
+            newSnake.push(snake[i])
+          end
+          snake = newSnake
+        end
+      end
+    end
+
+  // ЛОГИКА КОНЦА
+  elsif mode == "GAMEOVER" then
+    if touch.touching or keyboard.SPACE then mode = "MENU" end
+  end
+end
+
+draw = function()
+  // Фон
+  screen.fillRect(0, 0, screen.width, screen.height, "#111")
+
+  if mode == "MENU" then
+    screen.drawText("Змейка", 0, 80, 50, "#0F0")
+    screen.drawText("Выбери сложность:", 0, 30, 15, "#FFF")
+    screen.drawText("легко", 0, 0, 20, "#0F0")
+    screen.drawText("нормально", 0, -30, 20, "#FF0")
+    screen.drawText("сложно", 0, -60, 20, "#F00")
+    
+  elsif mode == "GAME" then
+    // Отрисовка еды
+    screen.fillRect(foodX * size, foodY * size, size - 2, size - 2, "#F00")
+    
+    // Отрисовка змейки
+    for i = 0 to snake.length - 1
+      local color = "#0A0"
+      if i == snake.length - 1 then color = "#0F0" end
+      screen.fillRect(snake[i][0] * size, snake[i][1] * size, size - 2, size - 2, color)
+    end
+    
+    screen.drawText("Очки: " + score, 0, 50, 20, "#FFF")
+    
+  elsif mode == "GAMEOVER" then
+    screen.drawText("Проигрыш", 0, 20, 40, "#F00")
+    screen.drawText("Очки: " + score, 0, -20, 30, "#FFF")
+    screen.drawText("нажми, чтобы продолжить", 0, -60, 15, "#AAA")
+  end
+end
+end()
+
+
+</script></html>
